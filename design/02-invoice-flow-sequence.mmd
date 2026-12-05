@@ -1,0 +1,56 @@
+sequenceDiagram
+    autonumber
+    actor Payee as Supplier (payee)
+    actor Payer as Buyer (payer)
+    participant Relay as Message relay (off-chain)
+    participant Reg as KeyRegistry
+    participant Pool as STRK20 pool
+    participant Anchor as InvoiceAnchor
+    actor Auditor as Accountant / auditor
+
+    rect rgb(235, 240, 250)
+    Note over Payee,Reg: Setup, once per account and per contact
+    Payee->>Reg: register_device(device_id, enc_pubkey, pq_key_hash)
+    Payer->>Reg: register_device(device_id, enc_pubkey, pq_key_hash)
+    Payer->>Pool: open channel to payee (when contact is added, not at payment)
+    Note right of Pool: Public: recipient address. Hidden: sender.
+    end
+
+    rect rgb(240, 248, 240)
+    Note over Payee,Relay: Invoice, fully off-chain
+    Payee->>Reg: get_active_devices(payer)
+    Payee->>Payee: sign Invoice (SNIP-12), encrypt to payer devices
+    Payee->>Relay: encrypted invoice
+    Relay->>Payer: encrypted invoice
+    Payer->>Anchor: verify_invoice(invoice, signature) [view call]
+    Anchor-->>Payer: true (payee account signed it)
+    end
+
+    rect rgb(250, 244, 232)
+    Note over Payer,Anchor: Payment, one private transaction
+    Payer->>Payer: pick blinding, commitment = H(invoice_hash, blinding, attempt)
+    Payer->>Pool: apply_actions [use notes, create note for payee, invoke Anchor]
+    Pool->>Anchor: privacy_invoke(commitment)
+    Anchor->>Anchor: assert caller is pool, store AnchorRecord(Strk20)
+    Anchor-->>Pool: empty deposits
+    Note right of Anchor: Public: a commitment was anchored by a pool tx. Hidden: who, to whom, how much, which invoice.
+    end
+
+    rect rgb(240, 248, 240)
+    Note over Payee,Relay: Receipt, off-chain
+    Payer->>Relay: payment notice (blinding, attempt, tx_hash), encrypted
+    Relay->>Payee: payment notice
+    Payee->>Pool: discover incoming note, check amount
+    Payee->>Anchor: verify_opening(invoice, blinding, attempt) [view call]
+    Anchor-->>Payee: AnchorRecord
+    Payee->>Payee: sign Receipt (SNIP-12)
+    Payee->>Relay: encrypted receipt
+    Relay->>Payer: encrypted receipt
+    end
+
+    rect rgb(245, 238, 248)
+    Note over Payer,Auditor: Disclosure, chosen by either party
+    Payer->>Auditor: invoice + signature, receipt + signature, blinding, attempt, tx_hash
+    Auditor->>Anchor: verify_invoice, verify_receipt, verify_opening [view calls]
+    Anchor-->>Auditor: valid, anchored at block N
+    end

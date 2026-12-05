@@ -1,0 +1,31 @@
+{
+  "name": "@invoice-thread/app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "setup": "node --import tsx scripts/setup-local.ts",
+    "dev": "vite",
+    "wallet-rpc": "node --import tsx scripts/wallet-rpc.ts",
+    "typecheck": "tsc --noEmit",
+    "audit": "pnpm audit"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "starknet": "10.8.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "8.3.8"
+  }
+}

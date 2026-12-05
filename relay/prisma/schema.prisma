@@ -1,0 +1,28 @@
+// The relay's only table: encrypted envelopes waiting to be fetched.
+//
+// The relay cannot read `payload`. It knows the topic an envelope was posted to, its size
+// and when it arrived, and nothing else.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Envelope {
+  /// Also the cursor clients page with: ids only grow, so "after N" is stable.
+  id        Int      @id @default(autoincrement())
+  /// SHA-256 hex of the recipient's inbox label.
+  topic     String
+  /// The sealed envelope, as JSON text.
+  payload   String
+  createdAt DateTime @default(now())
+  /// After this time the envelope is no longer served and may be deleted.
+  expiresAt DateTime
+
+  @@index([topic, id])
+  @@index([expiresAt])
+}

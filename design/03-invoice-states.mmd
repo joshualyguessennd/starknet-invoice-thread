@@ -1,0 +1,32 @@
+stateDiagram-v2
+    direction LR
+
+    [*] --> Draft
+    Draft --> Issued: payee signs and sends (off-chain)
+    Issued --> Rejected: payer declines (off-chain)
+    Issued --> Expired: due_at passes (off-chain)
+    Issued --> Cancelled: payee signs cancellation (off-chain)
+    Issued --> Anchored: payer pays, commitment stored (ON-CHAIN)
+    Anchored --> Receipted: payee confirms note, signs receipt (off-chain)
+    Anchored --> Disputed: payee finds wrong amount or no note (off-chain)
+    Disputed --> Receipted: resolved, payee signs receipt
+    Disputed --> Anchored: payer pays again with attempt + 1 (ON-CHAIN)
+
+    Rejected --> [*]
+    Expired --> [*]
+    Cancelled --> [*]
+    Receipted --> [*]
+
+    note right of Anchored
+        Only this state is visible on-chain,
+        and only as a blinded commitment.
+        InvoiceAnchor rejects a commitment
+        that is already stored.
+    end note
+
+    note right of Receipted
+        Proof for an auditor:
+        invoice + payee signature,
+        receipt + payee signature,
+        blinding, attempt, tx hash.
+    end note

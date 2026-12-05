@@ -1,0 +1,142 @@
+classDiagram
+    direction LR
+
+    %% ---------- Domain layer: pure types and hashing, no storage ----------
+    namespace Domain {
+        class Invoice {
+            <<struct SNIP-12>>
+            +ContractAddress payee
+            +ContractAddress payer
+            +ContractAddress token
+            +u128 amount
+            +felt252 invoice_id
+            +u64 issued_at
+            +u64 due_at
+            +felt252 terms_hash
+            +is_valid() bool
+            +message_hash(chain_id) felt252
+        }
+        class Receipt {
+            <<struct SNIP-12>>
+            +felt252 invoice_hash
+            +felt252 commitment
+            +felt252 tx_hash
+            +u64 paid_at
+            +is_valid() bool
+            +message_hash(chain_id, payee) felt252
+        }
+        class DeviceKey {
+            <<struct>>
+            +felt252 device_id
+            +felt252 enc_pubkey
+            +felt252 pq_key_hash
+            +u64 added_at
+            +bool revoked
+            +u64 revoked_at
+            +exists() bool
+            +is_active() bool
+            +revoke(now) DeviceKey
+        }
+        class AnchorRecord {
+            <<struct>>
+            +Rail rail
+            +u64 anchored_at
+            +u64 block_number
+        }
+        class Rail {
+            <<enum>>
+            Strk20
+            Direct
+        }
+        class Snip12 {
+            <<library>>
+            +domain_separator(chain_id) felt252
+            +message_hash(chain_id, signer, struct_hash) felt252
+        }
+        class Commitment {
+            <<library>>
+            +compute(invoice_hash, blinding, attempt) felt252
+        }
+    }
+
+    %% ---------- Interfaces ----------
+    namespace Interfaces {
+        class IKeyRegistry {
+            <<interface>>
+            +register_device(device_id, enc_pubkey, pq_key_hash)
+            +revoke_device(device_id)
+            +set_prekey_directory(uri_hash)
+            +get_device(account, device_id) Option~DeviceKey~
+            +get_active_devices(account) Array~DeviceKey~
+            +get_version(account) u32
+            +get_prekey_directory(account) felt252
+        }
+        class IInvoiceAnchor {
+            <<interface>>
+            +anchor_payment(commitment)
+            +get_pool_anchor(commitment) Option~AnchorRecord~
+            +get_direct_anchor(payer, commitment) Option~AnchorRecord~
+            +verify_invoice(Invoice, signature) bool
+            +verify_receipt(Receipt, payee, signature) bool
+            +verify_opening(Invoice, blinding, attempt) Option~AnchorRecord~
+            +invoice_hash(Invoice) felt252
+            +pool() ContractAddress
+        }
+        class IPrivacyInvokable {
+            <<interface>>
+            +privacy_invoke(commitment) Span~OpenNoteDeposit~
+        }
+    }
+
+    %% ---------- Contracts ----------
+    namespace Contracts {
+        class KeyRegistry {
+            <<contract>>
+            -Map devices
+            -Map device_ids
+            -Map versions
+            -Map prekey_directories
+            +event DeviceRegistered
+            +event DeviceRevoked
+            +event PrekeyDirectorySet
+        }
+        class InvoiceAnchor {
+            <<contract>>
+            -ContractAddress pool
+            -Map pool_anchors
+            -Map direct_anchors
+            +event PaymentAnchored
+        }
+    }
+
+    %% ---------- External, not ours ----------
+    namespace External {
+        class Strk20Pool {
+            <<external contract>>
+            +apply_actions(actions, screening)
+        }
+        class TongoLedger {
+            <<external contract>>
+            +transfer(...)
+        }
+        class ISRC6Account {
+            <<external interface>>
+            +is_valid_signature(hash, signature) felt252
+        }
+    }
+
+    KeyRegistry ..|> IKeyRegistry
+    InvoiceAnchor ..|> IInvoiceAnchor
+    InvoiceAnchor ..|> IPrivacyInvokable
+
+    KeyRegistry "1" *-- "many" DeviceKey : stores per account
+    InvoiceAnchor "1" *-- "many" AnchorRecord : stores per commitment
+    AnchorRecord --> Rail
+
+    InvoiceAnchor ..> Commitment : uses
+    Invoice ..> Snip12 : hashed with
+    Receipt ..> Snip12 : hashed with
+    InvoiceAnchor ..> ISRC6Account : checks payee signatures
+
+    Strk20Pool ..> IPrivacyInvokable : calls once per private tx
+    TongoLedger .. IInvoiceAnchor : same multicall as anchor_payment
