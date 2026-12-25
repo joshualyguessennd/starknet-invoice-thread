@@ -322,6 +322,17 @@ cd client && npx tsx scripts/sepolia-income.ts
 Each proof takes 3 to 5 minutes with swap. Restart the prover if one gets abandoned: it keeps
 the memory.
 
+Last run (2026-12-25, our pool `0x2e4f…3526`, attestor `0x1e13…a93b`): two invoices paid
+privately (5 and 3 STRK), an 8 STRK claim proven and recorded in
+[`0xc781…393f`](https://sepolia.voyager.online/tx/0xc7817bbbf9fa12f5464c543ec520f4f05b1a8a0e059473b3423ec7dbfc393f),
+the lender check passed, and the prover refused the same claim at 8 STRK plus 1 wei
+("Income below the threshold").
+
+| | Steps | Proof time | Fee |
+| --- | --- | --- | --- |
+| Pool transaction (register, deposit, pay) | 930k to 965k | 2.5 to 5.5 min | paid by the submitter |
+| `attest` for two invoices | about 352k | about 7 min with the record | 1.08 STRK to record |
+
 ## Secrets
 
 `.env` files are git-ignored everywhere, and only the `.env.example` files are committed.
