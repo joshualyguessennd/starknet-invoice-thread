@@ -1,0 +1,34 @@
+{
+  // Compiles the parts of StarkWare's privacy-pool SDK that the local rail uses, from the
+  // pinned source in .vendor/starknet-privacy, into client/.strk20-sdk (git-ignored).
+  // Run through scripts/setup-strk20.sh. The SDK is not on the public npm registry.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "typeRoots": ["../node_modules/@types"],
+    "rootDir": "../../.vendor/starknet-privacy/sdk/src",
+    "outDir": "../.strk20-sdk",
+    "declaration": true,
+    "stripInternal": true,
+    "paths": {
+      "starknet": ["../node_modules/starknet/dist/index.d.ts"],
+      "zod": ["../node_modules/zod/index.d.ts"]
+    }
+  },
+  "files": [
+    "./shims.d.ts",
+    "../../.vendor/starknet-privacy/sdk/src/interfaces.ts",
+    "../../.vendor/starknet-privacy/sdk/src/internal/abi.ts",
+    "../../.vendor/starknet-privacy/sdk/src/internal/private-transfers.ts",
+    "../../.vendor/starknet-privacy/sdk/src/internal/proof-invocation-factory.ts",
+    "../../.vendor/starknet-privacy/sdk/src/internal/contract-discovery.ts",
+    "../../.vendor/starknet-privacy/sdk/src/internal/mock-proving.ts"
+  ]
+}

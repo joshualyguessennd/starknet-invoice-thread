@@ -1,0 +1,85 @@
+diff --git a/sdk/src/interfaces.ts b/sdk/src/interfaces.ts
+index abc2d20..421d044 100644
+--- a/sdk/src/interfaces.ts
++++ b/sdk/src/interfaces.ts
+@@ -219,6 +219,14 @@ export type InvokeOpenNote = {
+   token: StarknetAddressBigint;
+ };
+ 
++/** An encrypted note created in this transaction, as the pool will store it. */
++export type InvokeEncNote = {
++  noteId: NoteId;
++  recipient: StarknetAddressBigint;
++  token: StarknetAddressBigint;
++  amount: Amount;
++};
++
+ export type InvokeWithdrawal = {
+   recipient: StarknetAddressBigint;
+   token: StarknetAddressBigint;
+@@ -227,6 +235,7 @@ export type InvokeWithdrawal = {
+ 
+ export type InvokeCalldataBuilderArgs = {
+   openNotes: InvokeOpenNote[];
++  encNotes: InvokeEncNote[];
+   withdrawals: InvokeWithdrawal[];
+   poolAddress: StarknetAddressBigint;
+ };
+diff --git a/sdk/src/internal/compiler.ts b/sdk/src/internal/compiler.ts
+index a5c32ff..bd20cb6 100644
+--- a/sdk/src/internal/compiler.ts
++++ b/sdk/src/internal/compiler.ts
+@@ -515,12 +515,25 @@ export class ActionCompiler {
+         },
+       ];
+     });
++    const encNotes = clientActions.createNotes.flatMap((note) => {
++      if (note.type !== "CreateEncNote") return [];
++      const channelKey = pool.channelKeyFor(note.input.recipient_addr);
++      assert(channelKey, () => `Missing channel key for encrypted note recipient`);
++      return [
++        {
++          noteId: compute_note_id(channelKey, note.input.token, note.input.index),
++          recipient: note.input.recipient_addr,
++          token: note.input.token,
++          amount: note.input.amount,
++        },
++      ];
++    });
+     const withdrawals = clientActions.withdraws.map((withdraw) => ({
+       recipient: withdraw.input.to_addr,
+       token: withdraw.input.token,
+       amount: withdraw.input.amount,
+     }));
+-    return { openNotes, withdrawals, poolAddress: this.poolAddress };
++    return { openNotes, encNotes, withdrawals, poolAddress: this.poolAddress };
+   }
+ 
+   /**
+diff --git a/sdk/src/internal/pool-simulator.ts b/sdk/src/internal/pool-simulator.ts
+index 25b3f40..edfb672 100644
+--- a/sdk/src/internal/pool-simulator.ts
++++ b/sdk/src/internal/pool-simulator.ts
+@@ -96,6 +96,22 @@ export class PoolSimulator {
+     return this.channels.get(recipient);
+   }
+ 
++  /**
++   * The key of this user's channel to `recipient`, as the pool computes it when it creates a
++   * note there. Defined for any recipient whose public key is known, including this user's
++   * own channel, which the simulator lists without a key until it is opened.
++   */
++  channelKeyFor(recipient: StarknetAddressBigint): bigint | undefined {
++    const channel = this.channels.get(recipient);
++    if (channel === undefined) return undefined;
++    return compute_channel_key(
++      this.userAddress,
++      toBigInt(this.userViewingKey),
++      recipient,
++      toBigInt(channel.publicKey)
++    );
++  }
++
+   getNextChannelIndex(): number {
+     return this.nextChannelIndex;
+   }

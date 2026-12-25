@@ -1,0 +1,14 @@
+target
+.snfoundry_cache/
+snfoundry_trace/
+coverage/
+profile/
+.vendor/
+.strk20-sdk/
+
+# Secrets and local run state: never commit
+.env
+.env.*
+!.env.example
+*.pem
+client/scripts/.sepolia-income.json
